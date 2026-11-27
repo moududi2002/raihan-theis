@@ -1,0 +1,1478 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\renewcommand\IEEEkeywordsname{Keywords}
+
+\usepackage{cite}
+\usepackage{comment}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algpseudocode}
+\usepackage[linesnumbered,ruled]{algorithm2e}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\DeclareMathOperator{\expm1}{expm1}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{pifont}
+\newcommand{\cmark}{\ding{51}}
+\newcommand{\xmark}{\ding{55}}
+\usepackage{stfloats} 
+\usepackage{eso-pic}
+\usepackage{flushend}
+\usepackage{hyperref}
+\usepackage{tabularx}
+\usepackage{makecell}
+
+\usepackage{placeins}    
+ \usepackage{afterpage}
+\hypersetup{
+    colorlinks = true,
+    linkcolor  = blue,
+    citecolor  = blue,
+    urlcolor   = blue
+}
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\makeatletter
+\def\ps@IEEEtitlepagestyle{%
+  \def\@oddfoot{\mycopyrightnotice}%
+  \def\@evenfoot{}%
+}
+\def\mycopyrightnotice{%
+  {\footnotesize 978-1-7281-6309-3/19/\$31.00 \textcopyright2019 IEEE\hfill}%
+  \gdef\mycopyrightnotice{}%
+}
+\makeatother
+
+\newcommand\AtPageUpperMyright[1]{\AtPageUpperLeft{%
+ \put(\LenToUnit{0.5\paperwidth},\LenToUnit{-1cm}){%
+     \parbox{0.5\textwidth}{\raggedleft\fontsize{9}{11}\selectfont #1}}%
+ }}%
+\newcommand{\conf}[1]{%
+\AddToShipoutPictureBG*{%
+\AtPageUpperMyright{#1}
+}
+}
+\newcommand{\fp}[1]{{\bf \textcolor{red}{\textsc{#1}}}}
+\specialcomment{fpal}{\color{red}}{\color{black}}
+
+\begin{document}
+
+\title{Federated Learning with Explainable AI for Population
+and Life Expectancy Prediction}
+
+%\begin{comment}
+\author{\IEEEauthorblockN{Name\IEEEauthorrefmark{1},
+Md. Ja\IEEEauthorrefmark{2}, Sunny\IEEEauthorrefmark{3},
+and Dr.\IEEEauthorrefmark{4}}
+\IEEEauthorblockA{\textit{Dept. of Computer Science and Engineering} \\
+\textit{University,
+Green University } \\
+name.cse@gmail.com\IEEEauthorrefmark{1},
+name.jnucse@gmail.com\IEEEauthorrefmark{2},
+name@gmail.com\IEEEauthorrefmark{3} and
+name@mbstu.ac.bd\IEEEauthorrefmark{4}}}
+%\end{comment}
+
+\maketitle
+
+%% ================================================================
+%% ABSTRACT
+%% ================================================================
+
+\begin{abstract}
+Forecasting national population and life expectancy is
+essential for evidence-based public planning. However,
+most existing machine learning approaches rely on
+centralized data, address only a single demographic
+target, and provide limited model interpretability. We
+propose \textbf{FedStack}, a hierarchical federated
+stacking framework that jointly predicts both demographic
+indicators for 189 countries while keeping raw client
+data local. FedStack integrates a leakage-free temporal
+out-of-fold stacking strategy, Ridge-based meta-learning,
+and two-level SHAP explainability to improve predictive
+performance while enhancing model interpretability. The
+framework is evaluated against a Federated Ensemble
+baseline, a Knowledge Distillation variant
+(FedStack+KD), and a centralized upper bound under both
+IID and continent-based Non-IID partitioning on World
+Bank data (2000--2024), with a held-out 2022--2024 test
+set. FedStack achieves a Population $R^{2}$ of 0.9583
+under IID partitioning and 0.9504 under Non-IID
+partitioning, together with an IID Life Expectancy MAE
+of 1.10 years, substantially outperforming the
+Federated Ensemble baseline while remaining robust
+under client heterogeneity and competitive with the
+centralized upper bound. Two-level SHAP analysis shows
+that lagged demographic variables dominate prediction
+for both targets, providing interpretable explanations
+at both the client-contribution and feature-importance
+levels. These results demonstrate that FedStack is an
+accurate, robust, and interpretable framework for
+federated demographic forecasting.
+\end{abstract}
+
+
+\vspace{2mm}
+\begin{IEEEkeywords}
+Federated Learning, Explainable AI, SHAP, Population
+Prediction, Life Expectancy, Gradient Boosting,
+Demographic Forecasting.
+\end{IEEEkeywords}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Introduction}
+\label{sec:intro}
+
+Accurate predictions of a country's population size and how long its people live are key foundations for national planning, public health policies, and deciding where to spend resources. Governments around the world use demographic forecasts to figure out how many hospitals, schools, and social welfare systems they will need. The size of this challenge is huge: the world's population is expected to hit 9.7 billion by 2050~\cite{un2024population,vollset2020fertility}, and the number of people aged 65 and older will grow from 703 million today to 1.5 billion by 2050. This means 1 in every 6 people worldwide will be elderly, up from 1 in 11 in 2019~\cite{who2024ageing}. By 2050, two-thirds of these older adults will be living in low- and middle-income countries, where healthcare systems are least ready to handle the sudden rise in demand for elderly care~\cite{who2024ageing}. As the population continues to grow, healthcare facilities often fail to keep pace, leading to shortages of hospital beds, doctors, and services for the elderly~\cite{wang2025ssa,grossman2023lstm}. Changes in life expectancy help policymakers understand the effects of long-term diseases and support better planning for preventive healthcare, pension systems, and insurance policies~\cite{grossman2023lstm}. On the other hand, falling life expectancy points to early deaths and growing public health risks, meaning we urgently need to strengthen basic healthcare and prevention services~\cite{lipesa2023xgboost}. So, the need for highly accurate, globally useful, and privacy-protecting demographic predictions has never been greater.
+
+Machine learning (ML) has become a powerful tool for demographic forecasting, beating traditional statistical methods like the cohort-component model and exponential extrapolation in how accurately they predict. For population forecasting, researchers have used gradient boosting and ensemble methods at the provincial level~\cite{wang2025ssa}, at the multi-city level~\cite{wang2021regional}, and at the small-area level using LSTM and LGBM combinations~\cite{grossman2023lstm,grossman2022ml} as well as Boosted Regression Trees~\cite{baker2022xgboost}. These methods consistently perform better than classical approaches like Hamilton-Perry, especially when making predictions further into the future.
+
+Researchers working on life expectancy prediction have also adopted gradient boosting and ensemble techniques. They have applied XGBoost to WHO and UN data~\cite{ahamad2025xgboost}, used ensembles of Random Forest, LGBM, AdaBoost, and XGBoost with SHAP-based explainability~\cite{ozsahin2024ensemble}, applied XGBoost across 193 UN member states~\cite{lipesa2023xgboost}, combined econometric panel techniques with gradient boosting~\cite{zhang2025determinants}, used linear regression and decision tree classifiers~\cite{gill2023predicting}, and built a multi-output Gaussian Process framework for modeling longevity together across up to 40 countries~\cite{huynh2021mogp}.
+
+Even with all this progress, four major gaps still remain in the existing research. First, most studies are limited to specific places: Wang et al.~\cite{wang2025ssa} only looked at Hebei Province, Wang and Lee~\cite{wang2021regional} focused on six Taiwanese cities, Grossman et al.~\cite{grossman2023lstm,grossman2022ml} worked on Australia and New Zealand, Baker et al.~\cite{baker2022xgboost} examined US census tracts, and Zhang et al.~\cite{zhang2025determinants} studied only the top 20 countries with the longest lifespans. A truly global model that captures the wide variety of demographic and economic conditions across 189 countries at the same time is still missing from the research. Second, to the best of our knowledge, no existing study has used Federated Learning (FL) for population or life expectancy forecasting. All the studies we reviewed pool raw data on a central server, which creates major risks to data ownership and personal privacy—especially when dealing with sensitive health and population records~\cite{huynh2021mogp,beeksma2019lstm}. Third, the "black-box" nature of many ML models is an ongoing issue: Grossman et al.~\cite{grossman2022ml} and Baker et al.~\cite{baker2022xgboost} have openly admitted that their models are hard to interpret, and Beeksma et al.~\cite{beeksma2019lstm} asked future researchers to make life expectancy predictions more transparent for doctors and health workers. Fourth, and most importantly, all prior studies that deal with both demographic measures treat population forecasting and life expectancy prediction as completely separate tasks. The only partial exception is Huynh and Ludkovski~\cite{huynh2021mogp}, who suggested joint longevity modeling using Gaussian Processes. However, their system is centralized, covers only about 40 wealthy countries, and offers no privacy protection. The real-world impact of this separation is not just academic: a model that predicts ongoing population growth in Sub-Saharan Africa while a separate model at the same time forecasts falling life expectancy in that same region could lead to contradictory policy advice such as expanding maternity services under one model while another suggests that fewer geriatric ward beds will be needed. A single model that predicts both outcomes together helps avoid this mismatch by using the same data and learning process for both predictions. No existing framework performs simultaneous dual-target demographic prediction in a federated setting across all 189 nations, a gap that has direct consequences for creating consistent national policies~\cite{huynh2021mogp,grossman2022ml}.
+
+To address these four gaps, this paper introduces FedStack, a new hierarchical federated stacking framework that combines stacking ensemble aggregation with two-level SHAP explainability for jointly predicting national population size and life expectancy while keeping raw client data local throughout training and never shared. The framework partitions World Bank Open Data~\cite{worldbank2024} under both an IID setup and a continent-based Non-IID setup across five federated clients, and trains local GradientBoostingRegressor models on client-side data. A stacking ensemble~\cite{wolpert1992stacking} with a Ridge meta-learner then combines the client predictions on the server side, tuned using a strict temporal out-of-fold cross-validation protocol that prevents data leakage. To check if explicit knowledge transfer offers any extra benefit beyond stacking, we also test a Knowledge Distillation variant (FedStack+KD)~\cite{lin2020feddf} as a comparison, with the resulting target-adaptive $\alpha$ search described in Section~\ref{sec:method}. A two-level SHAP analysis provides interpretability at both the client-contribution level and the feature-importance level, tackling the transparency concerns raised by several earlier studies~\cite{grossman2022ml,baker2022xgboost,ozsahin2024ensemble,beeksma2019lstm}.
+
+We tested our model on data from 2022 to 2024 covering 189 countries. As the first federated demographic study at this scale, we compared four methods (Federated Ensemble baseline, FedStack, FedStack+KD, and a Centralized-model upper bound) using a strict temporal OOF evaluation.
+
+For Population prediction under IID, FedStack achieved an $R^{2}$ of 0.9583 and an RMSE of 30.89 million, substantially outperforming the Federated Ensemble baseline by 0.4340 in $R^{2}$ and reducing the RMSE from 104.34 million to 30.89 million. This improvement comes from the Ridge ensemble regularisation and the diversity of data across different geographic clients. For Life Expectancy, FedStack attained an MAE of 1.1031 years the lowest among all federated methods and even slightly better than the Centralized baseline's 1.1479 years. It also surpassed earlier centralized XGBoost benchmarks by 29\% (IID) and 20\% (Non-IID) relative to their reported MAE of 1.554 years. The KD variant produced no further improvement, as the target-adaptive $\alpha$ search converged to near-zero, indicating that the stacking framework alone effectively captures the cross-client predictive information. With an MAE of around 1.10 years, the average prediction error is about one year, making the model well suited for five-year elderly care planning cycles~\cite{vollset2020fertility,who2024ageing}.
+
+Two-level SHAP analysis reveals that lagged population features are the main drivers of population dynamics, while lagged life expectancy, country-level historical averages, infant mortality, and GDP per capita dominate life expectancy prediction findings that align with earlier work but are demonstrated here for the first time in a federated context~\cite{ahamad2025xgboost,zhang2025determinants}. To assess robustness beyond the controlled IID setting, we further evaluated FedStack under a continent-based Non-IID partition (Africa, Americas, Asia, Europe, Oceania). In this realistic scenario, the Federated Ensemble baseline dropped sharply (Population $R^{2}$ from 0.5243 to 0.4258), whereas FedStack remained highly robust, achieving a Population $R^{2}$ of 0.9504 and closely approaching the Centralized model's performance, even under substantial data heterogeneity.
+
+The main contributions of this work are:
+
+\begin{itemize}
+    \item \textbf{A global federated framework for demographic forecasting:} We propose FedStack, to the best of our knowledge the first federated stacking framework for jointly predicting population and life expectancy.
+    \item \textbf{A leakage-free hierarchical federated stacking strategy:} We introduce a strict temporal out-of-fold (OOF) training protocol that prevents information leakage while training the Ridge stacking meta-learner.
+    \item \textbf{A two-level explainability framework:} We provide a two-level SHAP-based interpretation combining client-level and feature-level analysis.
+    \item \textbf{A comprehensive evaluation of robustness:} We benchmark FedStack against a Knowledge Distillation (FedStack+KD) variant, a Federated Ensemble baseline, and a centralised upper-bound model.
+\end{itemize}
+
+\textbf{Organization:}
+The remainder of this paper is organised as follows.
+Section~\ref{sec:lr} reviews the related work.
+Section~\ref{sec:method} presents the proposed methodology.
+Section~\ref{sec:results} reports the experimental evaluation and analysis.
+Section~\ref{sec:conclusion} concludes the paper and discusses future work.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Literature Review}
+\label{sec:lr}
+
+Machine learning has increasingly been adopted alongside traditional statistical models for many demographic forecasting tasks. This section reviews recent studies in four related areas: (A) machine learning for population forecasting, (B) machine learning for life expectancy prediction, (C) explainable AI for demographic research, and (D) federated learning for protecting the privacy of health and population data.
+
+% ---------------------------------------------------------------
+\subsection{Machine Learning for Population Forecasting}
+% ---------------------------------------------------------------
+
+For many years, population forecasts were mainly based on methods such as cohort-component models (CCMs), the Hamilton-Perry method, and fixed trend-based projections~\cite{wilson2021methods}. The CCM breaks down population changes into births, deaths, and migration. However, these methods assume that population trends do not change much. As a result, they cannot easily handle sudden changes caused by epidemics, policy changes, or climate-related migration~\cite{grossman2023lstm}.
+ Wilson et al. \cite{wilson2021methods} reviewed many methods published between 2001 and 2020 and found that ML consistently does better than older methods, especially for long-term forecasts and areas with different conditions. However, they also noted that a globally useful, privacy-aware framework was still missing.
+
+Later studies confirmed that gradient boosting works better than older baselines, but almost all of these were limited to small areas or single countries. SSA-XGBoost \cite{wang2025ssa} showed that combining mobile data with census records gives an impressive $R^{2}$ of 0.9984 for regional forecasts, but it was only tested in one province. Wang and Lee \cite{wang2021regional} showed XGBoost lowers MAPE for six Taiwanese cities, yet it remains confined to a single country. Grossman et al.~\cite{grossman2022ml,grossman2023lstm} used LGBM and Bidirectional LSTM on Australia and New Zealand, and their models performed better than the Hamilton-Perry method. However, they restricted their evaluation to two high-income, English-speaking countries. Baker et al.~\cite{baker2022xgboost} used Boosted Regression Trees for US census tract forecasts, achieving better accuracy than the Hamilton-Perry method and handling unusual cases better. However, they also noted that their model was difficult for planners to understand.
+ Ihsan et al. \cite{ihsan2022caann} combined Cellular Automata with ANN to predict population distribution in Indonesia, but again the scope was limited to one country and privacy was not addressed. Looking at all these studies, a clear pattern appears: they obtain good results locally, but they miss out on global reach, privacy, and clear explanations.
+
+% ---------------------------------------------------------------
+\subsection{Machine Learning for Life Expectancy Prediction}
+% ---------------------------------------------------------------
+
+Life expectancy prediction has used many different ML methods, but most are centralized and cover only certain regions. Lipesa et al. \cite{lipesa2023xgboost} trained XGBoost on 193 UN countries (2000--2015), achieving an MAE of 1.554 and RMSE of 2.402, beating Random Forest and ANN. But all that data was collected together on one central server. Zhang et al. \cite{zhang2025determinants} combined panel econometrics with gradient boosting for the top 20 nations with the highest lifespans. They found GDP per person, health spending, and education were the main factors, but their analysis was limited to high-income countries. Gill et al.~\cite{gill2023predicting} used linear regression and decision trees across 179 countries, achieving up to 96\% accuracy.
+ However, they did not employ explainable AI and also kept all data centralized. Luo et al. \cite{luo2015demography} showed that socio-demographic factors can predict chronic disease rates with high correlations (0.85--0.88). Even though they did not directly predict life expectancy, their work highlights how useful demographic data is for health predictions.
+
+Huynh and Ludkovski \cite{huynh2021mogp} suggested a multi-output Gaussian Process (MOGP) to model longevity for about 40 countries. This is the only earlier study that tried to model multiple populations together. But their system was centralized, only used high-income nations, and did not protect privacy. This limitation motivates our federated framework.
+
+% ---------------------------------------------------------------
+\subsection{Explainable AI in Demographic Prediction}
+% ---------------------------------------------------------------
+
+Using explainable AI in demographic prediction has been slow and is still not complete. Ahamad et al. \cite{ahamad2025xgboost} were early users of SHAP for national life expectancy, finding that HIV/AIDS rates and income mix were major factors. Ozsahin et al. \cite{ozsahin2024ensemble} also used SHAP on a set of four models, backing up these results and adding adult death rates as another key factor. Their best model got an $R^{2}$ of 0.9504. But these uses only show overall feature importance for one model. They cannot explain predictions across multiple clients in a federated setup.
+
+This lack of explanation also shows up in related health prediction areas. Brink-Kjaer et al. \cite{brinkjaer2022age} used Gradient SHAP on a CNN-BiLSTM model to estimate biological age from sleep data, showing SHAP works in deep learning setups. Beeksma et al. \cite{beeksma2019lstm} trained an LSTM on medical records to predict time to death, and clearly asked future studies to make life expectancy factors clear to doctors. Even with these efforts, no demographic study has yet
+combined SHAP-based explanations with Federated Learning.
+Although federated learning with XAI has been explored
+in healthcare applications~\cite{ducange2024flshap},
+such integration remains absent from demographic
+forecasting. So, the question of how to interpret
+privacy-aware demographic models is still unanswered.  % changed from privacy-preserving
+
+% ---------------------------------------------------------------
+\subsection{Federated Learning and Privacy in Health Data}
+% ---------------------------------------------------------------
+
+Federated Learning (FL), first introduced as FedAvg by McMahan et al.~\cite{mcmahan2017fedavg}, enables multiple data owners to train a shared model without sharing their raw data. FL mitigates privacy risks by keeping raw data local, thereby improving data governance while reducing data exposure. Li et al. \cite{li2020federated} outlined the main FL challenges: communication limits, different system setups, different data distributions (statistical heterogeneity), and privacy. They pointed out that gradient-based aggregation is the main method used for non-IID data. Different data distributions are a major challenge in demographic studies because countries have different population structures and economic conditions. Methods like FedProx \cite{li2020fedprox} were created to reduce these issues. However, these approaches mainly rely on parameter aggregation and do not investigate prediction-level hierarchical stacking for heterogeneous demographic forecasting.
+
+Kairouz et al. \cite{kairouz2021advances} noted that cross-silo FL works well when raw data must remain at its originating institution exactly the case when national population records have to be kept in their own countries. Knowledge Distillation-based FL (FedDF) \cite{lin2020feddf,qin2025kdfl} improves on FedAvg by sending soft prediction targets from the server to clients, which allows knowledge sharing even when models are not the same. Even though FL has worked well in medical imaging and clinical NLP \cite{kairouz2021advances,li2020federated}, it has barely been used in demographic forecasting so far. Huynh and Ludkovski \cite{huynh2021mogp} and Beeksma et al. \cite{beeksma2019lstm} both identified data privacy as a limitation of their methods, but neither offered a federated solution. Similarly, privacy-enhancing techniques such as differential privacy~\cite{dwork2006dp}, homomorphic encryption, and secure multi-party computation have mainly been used in healthcare and finance. Whether they perform well for large-scale demographic forecasts is still an open question.
+
+Collectively, these limitations motivate the proposed FedStack framework. To the best of our knowledge, no previous demographic forecasting study has jointly combined federated learning, hierarchical stacking, temporal meta-learning, and SHAP explainability for simultaneous population and life expectancy prediction. Unlike existing federated demographic prediction studies that mainly rely on parameter aggregation, FedStack introduces a leakage-free hierarchical federated stacking framework with strict temporal out-of-fold meta-learning and two-level SHAP explanations, enabling robust dual-target prediction under both IID and heterogeneous Non-IID federated environments. A comparative overview is provided in Table~\ref{tab:lr_summary}.
+
+
+% ==============================================================
+% TABLE I — Comparison of Related Works vs. Proposed FedStack
+% IMPROVED VERSION v2: table now stretches to the FULL \textwidth
+% (no leftover side margins) using tabularx with X-columns sized
+% by explicit relative width ratios (>{\centering\arraybackslash}p{}
+% for the narrow symbol columns keeps them tightly centered).
+% ==============================================================
+\begin{table*}[!t]
+\centering
+\footnotesize
+\caption{Comparison of Related Works vs.\ Proposed FedStack.}
+\label{tab:lr_summary}
+\renewcommand{\arraystretch}{1.25}
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{
+  @{}
+  >{\raggedright\arraybackslash}X   % Study        (~1.0x)
+  >{\raggedright\arraybackslash}p{1.5cm}   % Scope
+  >{\centering\arraybackslash}p{0.5cm}     % FL
+  >{\centering\arraybackslash}p{0.5cm}     % XAI
+  >{\centering\arraybackslash}p{0.6cm}     % Dual
+  >{\raggedright\arraybackslash}p{1.7cm}   % Paradigm
+  >{\raggedright\arraybackslash}X   % Contribution (~1.6x)
+  >{\raggedright\arraybackslash}X   % Limitation   (~1.3x)
+  @{}
+}
+\toprule
+\textbf{Study} & \textbf{Scope} & \textbf{FL} & \textbf{XAI} & \textbf{Dual} & \textbf{Paradigm} & \textbf{Contribution} & \textbf{Limitation} \\
+\midrule
+Wang et al.~\cite{wang2025ssa}
+  & 1 Province & \xmark & \xmark & \xmark & Centralized & SSA-XGBoost & Single province \\
+Wang \& Lee~\cite{wang2021regional}
+  & 6 Cities & \xmark & \xmark & \xmark & Centralized & XGBoost multi-city & Single country \\
+Grossman et al.~\cite{grossman2023lstm}
+  & Australia & \xmark & \xmark & \xmark & Centralized & BiLSTM small-area & High-income only \\
+Grossman et al.~\cite{grossman2022ml}
+  & AU + NZ & \xmark & \xmark & \xmark & Centralized & LGBM ensemble & Two nations only \\
+Baker et al.~\cite{baker2022xgboost}
+  & 1 Country & \xmark & \xmark & \xmark & Centralized & Boosted trees & Low interpretability \\
+Ahamad et al.~\cite{ahamad2025xgboost}
+  & Global & \xmark & \cmark & \xmark & Centralized & XGBoost + SHAP & No privacy \\
+Ozsahin et al.~\cite{ozsahin2024ensemble}
+  & Global & \xmark & \cmark & \xmark & Centralized & Ensemble + SHAP & Single target \\
+Lipesa et al.~\cite{lipesa2023xgboost}
+  & 193 Nations & \xmark & \xmark & \xmark & Centralized & XGBoost 193-nation & No privacy \\
+Zhang et al.~\cite{zhang2025determinants}
+  & 20 Nations & \xmark & \xmark & \xmark & Centralized & GBM + econometrics & High-income only \\
+Huynh \& Ludkovski~\cite{huynh2021mogp}
+  & 40 Nations & \xmark & \xmark & \xmark & Centralized & MOGP joint longevity & Centralized \\
+\midrule
+\textbf{FedStack (Ours)}
+  & \textbf{189 Nations} & \cmark & \cmark & \cmark & \textbf{Federated}
+  & \textbf{Hier. FedStack + 2-Lvl SHAP (IID \& Non-IID)}
+  & \textbf{FL only, no DP} \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+\FloatBarrier
+
+\section{Proposed Methodology}
+\label{sec:method}
+
+The proposed FedStack framework operates as a
+three-stage pipeline:
+(1)~data preprocessing and feature engineering on a
+unified World Bank dataset~\cite{worldbank2024};
+(2)~federated training of local GBM models and server‑side
+stacking aggregation (FedStack) with a strict temporal
+out‑of‑fold (OOF) meta‑learner; and
+(3)~explainability analysis through two‑level
+SHAP~\cite{ahamad2025xgboost,ozsahin2024ensemble}.
+Fig.~\ref{fig:architecture} illustrates the overall
+system architecture.
+
+\textbf{Prediction-level vs.\ parameter-level federation.}
+Conventional FL methods such as FedAvg~\cite{mcmahan2017fedavg}
+federate at the \emph{parameter} level, aggregating local
+model weights on the server. FedStack instead federates
+at the \emph{prediction} level: each client trains a full
+local GBM model, and only its \emph{out-of-fold
+predictions}---not weights or gradients---are sent to the
+server, where a Ridge meta-learner combines them into a
+final stacked output. Raw data never leave any client
+under either paradigm, but the Federated Ensemble baseline
+aggregates \emph{parameters}, whereas FedStack aggregates
+\emph{predictions}.
+
+A Knowledge Distillation (KD) variant (FedStack+KD)
+is evaluated purely as an ablation study to test
+whether explicit knowledge transfer improves over
+stacking alone; the corresponding $\alpha$ search and
+its outcome are detailed later in this section.
+Consequently, the main proposed method is FedStack
+(stacking only), and Fig.~\ref{fig:architecture}
+depicts this proposed pipeline without the KD pathway.
+
+% ── System Architecture Figure (SINGLE COLUMN) ──────────────────
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{Figure/methodology.pdf}
+\caption{Overview of the proposed FedStack framework.}
+    \label{fig:architecture}
+\end{figure*}
+
+% ================================================================
+% COMPRESSED: Materials and Methods
+% ================================================================
+
+\subsection{Materials and Methods}
+
+\subsubsection{Dataset and Source}
+
+The experiments use the World Bank Open Data
+repository~\cite{worldbank2024}, covering 189 countries
+from 2000 to 2024 (4{,}725 records, 18 original
+variables). Two prediction targets are considered:
+Population (total) and Life Expectancy at birth
+(years), modelled jointly via two independent
+GBM--Ridge sub-pipelines within a single federated
+framework. Table~\ref{tab:dataset} summarises the
+dataset and experimental configuration referenced
+throughout this section.
+
+\begin{table}[!ht]
+\centering
+\caption{Dataset Description and Experimental Setup}
+\label{tab:dataset}
+\begin{tabular}{lp{5.5cm}}
+\toprule
+\textbf{Property} & \textbf{Value} \\
+\midrule
+Data Source & World Bank Open Data \\
+Geographic Coverage & 189 Countries (Global) \\
+Temporal Span & 2000--2024 \\
+Total Records & 4{,}725 \\
+Original Variables & 18 (15 numerical + 3 identifiers) \\
+Engineered Features & 32 \\
+Total Features & 50 \\
+Training / Test Samples & 4{,}158 (88\%) / 567 (12\%) \\
+Train / Test Period & 2000--2021 / 2022--2024 \\
+Federated Clients ($K$) & 5 \\
+Federated Rounds ($T$) & 5 \\
+Target Variables & Population (total), Life Expectancy (years) \\
+\bottomrule
+\end{tabular}
+\end{table}
+\subsubsection{Data Preprocessing}
+
+Preprocessing follows a strictly leakage-free
+protocol. Missing values in nine features
+(0.02\%--4.51\%) are imputed via a three-stage
+per-country strategy (forward-fill, backward-fill,
+training-period median)~\cite{wang2025ssa}, with the
+fallback median computed exclusively from training
+years to prevent test-period contamination. Country
+Code and Country Name are label-encoded prior to the
+train--test split to avoid unseen-label errors.
+A strict time-based split (Table~\ref{tab:dataset})
+is applied, with country-level aggregate statistics
+(mean, standard deviation) computed from training
+data only and merged into both splits, and the
+StandardScaler fitted on training data
+alone~\cite{grossman2022ml}. Because the Population
+target spans several orders of magnitude, a
+$\log_1p$ transformation is applied during training
+and inverted via $\expm1$ at inference; Life
+Expectancy is modelled on its original scale.
+
+\subsubsection{Feature Engineering}
+
+The 18 original variables are expanded to 50 features
+through five categories of strictly backward-looking
+transformations (lag, rolling-window, polynomial,
+interaction, and country-level statistics), summarised
+in Table~\ref{tab:features}. All features rely solely
+on historical observations, guaranteeing a leakage-free
+construction pipeline.
+
+\begin{table}[!t]
+\centering
+\caption{Feature Engineering Summary (18 original $\rightarrow$ 50 features)}
+\label{tab:features}
+\begin{tabular}{lcp{5cm}}
+\toprule
+\textbf{Feature Group} & \textbf{Count} & \textbf{Description} \\
+\midrule
+Original variables & 18 & 15 numerical indicators + 3 encoded identifiers \\
+Lag features & 9 & Historical values for 3 indicators at lags 1--3 \\
+Rolling window & 6 & 3- and 5-year moving averages for 3 indicators \\
+Polynomial & 4 & Squared terms (GDP, fertility, etc.) \\
+Interaction & 5 & Combined indicators (birth-death ratio, etc.) \\
+Temporal & 2 & Years since 2000 and its square \\
+Country stats & 6 & Country-level mean and std (train-period only) \\
+\midrule
+\textbf{Total} & \textbf{50} & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Model Selection and GBM Formulation}
+
+Gradient Boosting Machine (GBM) is selected as the
+local client model based on its demonstrated strength
+in prior demographic forecasting
+studies~\cite{friedman2001gbm,wang2025ssa,
+baker2022xgboost,ahamad2025xgboost,lipesa2023xgboost}.
+GBM constructs an additive ensemble of regression
+trees, iteratively fitting each tree $h_m(\mathbf{x})$
+to the negative gradient of the loss:
+
+\begin{equation}
+    F_m(\mathbf{x}) = F_{m-1}(\mathbf{x})
+    + \eta \cdot h_m(\mathbf{x}),
+    \label{eq:gbm}
+\end{equation}
+
+\noindent with $F_0(\mathbf{x}) = \bar{y}$ and mean
+squared error loss (Eq.~\ref{eq:gbm_loss}):
+
+\begin{equation}
+    \mathcal{L} = \frac{1}{n}\sum_{i=1}^{n}
+    \bigl(y_i - F_m(\mathbf{x}_i)\bigr)^2 .
+    \label{eq:gbm_loss}
+\end{equation}
+
+Two separate GBM models are maintained per client
+(Population and Life Expectancy), each using
+target-specific hyperparameters held constant across
+all clients and rounds: Life Expectancy uses a
+shallower, lower-capacity configuration
+(\textit{max\_depth}=3, \textit{n\_estimators}=100,
+\textit{learning\_rate}=0.05), while Population uses
+a higher-capacity configuration (\textit{max\_depth}=5,
+\textit{n\_estimators}=200, \textit{learning\_rate}=0.03)
+to accommodate its larger scale; both share
+\textit{subsample}=0.8, \textit{min\_samples\_split}=10,
+\textit{min\_samples\_leaf}=5, and
+\textit{max\_features}=$\sqrt{\cdot}$ for regularisation
+and stochasticity~\cite{friedman2001gbm,sklearn2011,
+wang2025ssa,ahamad2025xgboost}. These settings prevent
+overfitting on the per-client partitions of
+approximately 800 samples, where deeper trees would
+risk memorising country-specific noise.
+
+% ================================================================
+% COMPRESSED: Analysis Plan
+% ================================================================
+
+\subsection{Federated Framework and Analysis Plan}
+
+\subsubsection{Federated Data Partitioning (IID and Non-IID)}
+\label{sec:noniid_partition}
+
+The 189 training countries are randomly shuffled
+(seed fixed) and divided equally into $K=5$ federated
+clients under an IID protocol, avoiding temporal
+leakage across clients~\cite{mcmahan2017fedavg}. To
+assess robustness under realistic heterogeneity, we
+additionally partition the same 189 countries by
+continent into $K=5$ Non-IID clients: Africa (53
+countries, 1{,}166 samples), Americas (32, 704),
+Asia (47, 1{,}034), Europe (43, 946), and Oceania
+(14, 308). This continent-based partition introduces
+substantial client-size imbalance, isolating the
+impact of data heterogeneity on the proposed
+framework; all other pipeline components (GBM
+hyperparameters, OOF protocol, Ridge meta-learner)
+remain identical between the two settings.
+
+\subsubsection{Federated Ensemble (Baseline)}
+
+The Federated Ensemble baseline follows standard
+FedAvg-style sample-weighted prediction
+aggregation~\cite{mcmahan2017fedavg}:
+
+\begin{equation}
+    \hat{y}_{\text{FedAvg}} = \sum_{k=1}^{K} w_k
+    \hat{y}_k, \qquad
+    w_k = \frac{n_k}{\displaystyle\sum_{j=1}^{K} n_j},
+    \label{eq:fedavg}
+\end{equation}
+
+\noindent where $\hat{y}_k$ and $n_k$ are the
+prediction vector and sample count of client $k$. No
+meta-learner is fitted; weights are fixed by sample
+size and do not adapt across rounds.
+\subsubsection{FedStack Aggregation with Strict Temporal OOF (Proposed Method)}
+Meta-learner leakage is prevented by training the
+Ridge meta-learner exclusively on \emph{strict
+temporal out-of-fold} (OOF) predictions. Nineteen
+expanding-window folds are constructed over the
+training period: fold $f$ uses years
+$2000$--$(2002{+}f)$ for base-learner training and
+year $(2003{+}f)$ as held-out validation,
+$f=0,\ldots,18$. At each fold, GBM clients are
+refitted exclusively on fold-specific years before
+generating stacked predictions for the held-out year
+(Fig.~\ref{fig:oof}), yielding $n_{\text{OOF}}=3{,}591$
+usable rows (years 2003--2021; 2000--2002 excluded
+for insufficient lag features). The stacked matrix
+across all 19 folds,
+$\mathbf{S}_{\text{OOF}} \in
+\mathbb{R}^{n_{\text{OOF}} \times K}$, is used to fit
+the Ridge meta-learner once:
+\begin{equation}
+    \boldsymbol{\beta}^{*} =
+    \arg\min_{\boldsymbol{\beta}}
+    \left\| \mathbf{y}_{\text{OOF}} -
+    \mathbf{S}_{\text{OOF}}\boldsymbol{\beta}
+    \right\|_2^2
+    + \lambda \|\boldsymbol{\beta}\|_2^2, \quad
+    \lambda = 1.0.
+    \label{eq:ridge}
+\end{equation}
+After OOF-based meta-training, all client GBMs are
+refitted on the complete 2000--2021 period; during
+the $T=5$ communication rounds that follow, only the
+local GBMs are retrained on their private data each
+round, while the Ridge meta-learner $\boldsymbol{\beta}^{*}$
+remains frozen, decoupling server-side aggregation
+from client-side training.In line with standard
+FL principles, only prediction vectors and model
+parameters are transmitted between the server and
+clients; raw data are never shared, thereby
+preserving data sovereignty across all federated
+methods compared in this study.
+Algorithm~\ref{alg:fedstack} summarises the complete
+two-stage procedure.
+
+% ── OOF Protocol Figure (SINGLE COLUMN) ─────────────────────────
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=\columnwidth]{Figure/oof_protocol.png}
+    \caption{Strict temporal OOF protocol.}
+    \label{fig:oof_protocol}
+\end{figure}
+
+\begin{algorithm}[!ht]
+\caption{Proposed FedStack training protocol.}
+\label{alg:fedstack}
+\KwIn{$\mathcal{D}$; $K=5$ clients; $T=5$ rounds}
+\KwOut{Final GBMs; frozen Ridge meta-learner $\boldsymbol{\beta}^{*}$}
+
+\BlankLine
+\tcp{\textbf{Stage 1: OOF meta-learner training}}
+Generate leakage-free temporal OOF predictions from each client's GBM\;
+Construct the OOF prediction matrix $\mathbf{S}_{\mathrm{OOF}}$\;
+Train the Ridge meta-learner $\boldsymbol{\beta}^{*}$ on $\mathbf{S}_{\mathrm{OOF}}$ via Eq.~\ref{eq:ridge}\;
+Freeze $\boldsymbol{\beta}^{*}$ for Stage~2\;
+
+\BlankLine
+\tcp{\textbf{Stage 2: Federated client training}}
+Train each client's GBM on its complete local training data\;
+\For{round $t = 1$ \KwTo $T$}{
+    \For{each client $k$}{
+        Update client $k$'s GBM on its private data\;
+    }
+}
+Aggregate client predictions using the frozen Ridge meta-learner $\boldsymbol{\beta}^{*}$\;
+\Return{Final GBMs and frozen Ridge meta-learner $\boldsymbol{\beta}^{*}$}\;
+\end{algorithm}
+
+\FloatBarrier
+
+\subsubsection{Communication Cost and Round Sensitivity}
+
+For the selected GBM configurations, the Population
+and Life Expectancy models contain approximately
+5,000 and 1,500 parameters, respectively, estimated
+by summing all split nodes and terminal leaf values
+across the fitted GBM ensembles. With $K=5$ clients
+and $T=5$ communication rounds, the total
+communicated parameter count is
+\begin{equation}
+C = T \times K \times (P_{\text{pop}} + P_{\text{life}})
+  = 5 \times 5 \times (5{,}000 + 1{,}500)
+  = 32{,}500,
+\label{eq:commcost}
+\end{equation}
+\noindent representing a small communication overhead
+relative to the dataset size.
+
+To determine an appropriate communication-round
+configuration, the proposed FedStack framework
+(without Knowledge Distillation) was evaluated with
+$T \in \{5,10,15\}$ under both IID and Non-IID
+partitions (Table~\ref{tab:sensitivity}). Predictive
+performance remained unchanged across all evaluated
+communication rounds, while runtime increased
+substantially with additional rounds. Since
+performance saturated already at $T=5$ with no
+further gain from additional rounds, $T=5$ was
+selected as the default configuration for all
+subsequent experiments, as it provides identical
+predictive performance with the lowest computational
+overhead.
+
+\begin{table}[!ht]
+\centering
+\caption{Round sensitivity of FedStack (IID vs. Non-IID)}
+\label{tab:sensitivity}
+\setlength{\tabcolsep}{2.5pt}
+\renewcommand{\arraystretch}{1.05}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{c|cc|cc|cc}
+\toprule
+\multirow{2}{*}{$T$}
+& \multicolumn{2}{c|}{IID}
+& \multicolumn{2}{c|}{Non-IID}
+& \multicolumn{2}{c}{Runtime (s)}
+\\
+& Pop $R^{2}$ & Life MAE &  Pop $R^{2}$ & Life MAE & IID & Non-IID
+\\
+\midrule
+\textbf{5}  & \textbf{0.9583} & \textbf{1.1031} & \textbf{0.9504} & \textbf{1.2418} & \textbf{281} & \textbf{263} \\
+10 & 0.9583 & 1.1031 & 0.9504 & 1.2418 & 528 & 528 \\
+15 & 0.9583 & 1.1031 & 0.9504 & 1.2418 & 799 & 823 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+
+\subsubsection{Four‑Method Comparison Setup}
+
+Four methods are evaluated to isolate the
+contribution of each component:
+\begin{itemize}
+    \item FedAvg baseline:
+          Sample‑weighted average of client predictions
+          (Eq.~\ref{eq:fedavg}) no stacking, no KD.
+    \item {FedStack (proposed)}:
+          Ridge meta‑learner trained on strict OOF
+          predictions ($\lambda{=}1.0$) the main method.
+    \item {FedStack+KD (ablation)}:
+          An ablation variant that extends the proposed
+          FedStack framework with target-adaptive knowledge
+          distillation to evaluate whether explicit
+          knowledge transfer provides additional predictive
+          benefit.
+    \item {Centralized (upper bound)}:
+          A single GBM trained on the full pooled training
+          set ($n{=}4{,}158$) using the same target‑specific
+          GBM hyperparameters as the federated clients,
+          representing the best achievable performance with
+          full data
+          centralisation~\cite{wang2025ssa,ahamad2025xgboost}.
+\end{itemize}
+This incremental design cleanly separates the effects
+of weighted averaging, stacking, distillation, and
+centralised training.
+
+\subsubsection{Ablation: Knowledge Distillation Variant (FedStack+KD)}
+
+To evaluate whether explicit knowledge transfer
+provides additional predictive benefit beyond the
+proposed FedStack framework, an ablation variant
+(FedStack+KD) blends the global server prediction
+into the client target during rounds $t \geq 2$ as
+$\hat{y}_{\text{eff}} = (1-\alpha) \cdot y_{\text{local}}
++ \alpha \cdot g_{\text{global}}$~\cite{hinton2015distilling,
+lin2020feddf}.
+The blending weight $\alpha$ is searched over
+$\{0.0,0.1,0.2,0.3,0.4,0.5\}$ via temporal OOF cross‑
+validation, minimising Population RMSE and Life
+Expectancy MAE separately. The optimal
+target‑adaptive weights obtained from this search
+were used in all subsequent KD experiments
+($\alpha_{\text{pop}}$ of $0.12$ and
+$\alpha_{\text{life}}$ of $0.00$ for the IID partition;
+$\alpha_{\text{pop}}$ of $0.14$ and
+$\alpha_{\text{life}}$ of $0.00$ for the Non‑IID
+partition). The full quantitative comparison is
+presented in Section~\ref{sec:results}.
+
+
+
+\subsubsection{Two-Level SHAP Explainability}
+
+A two-level SHAP analysis addresses the
+interpretability gap identified in prior
+work~\cite{grossman2022ml,baker2022xgboost,
+beeksma2019lstm}, decomposing predictions into
+additive feature contributions grounded in
+cooperative game theory~\cite{lundberg2017shap,
+ahamad2025xgboost}:
+
+\begin{equation}
+    \phi_j = \sum_{S \subseteq
+    \mathcal{F} \setminus \{j\}}
+    \frac{|S|!\,\bigl(|\mathcal{F}|-|S|-1\bigr)!}
+    {|\mathcal{F}|!}
+    \bigl[f(S \cup \{j\}) - f(S)\bigr],
+    \label{eq:shap}
+\end{equation}
+
+\noindent where $\mathcal{F}$ is the feature set and
+$f(S)$ the model output conditioned on subset
+$S$~\cite{ahamad2025xgboost,brinkjaer2022age}.
+Level~1 applies a SHAP LinearExplainer to the
+Ridge meta-learner (Eq.~\ref{eq:ridge}), treating each
+client's stacked OOF prediction as a feature ($K=5$
+inputs) and quantifying each client's marginal
+contribution $\phi_k$ to the ensemble output.
+Level~2 applies a SHAP
+TreeExplainer~\cite{lundberg2020treeshap} to the GBM
+base model (Eq.~\ref{eq:gbm}), identifying the top-15
+features per target across 300 stratified test
+observations; Client~1 is used as a representative
+client, as all clients share an identical 50-feature
+input space.
+
+\subsubsection{Evaluation Metrics and Statistical Analysis}
+
+Performance is assessed using four complementary
+metrics~\cite{grossman2023lstm,ozsahin2024ensemble}:
+
+\begin{equation}
+    R^{2} = 1 - \frac{\sum_{i=1}^{n}
+    (y_i - \hat{y}_i)^2}
+    {\sum_{i=1}^{n}(y_i - \bar{y})^2},
+    \label{eq:r2}
+\end{equation}
+\begin{equation}
+    \text{RMSE} = \sqrt{\frac{1}{n}
+    \sum_{i=1}^{n}(y_i - \hat{y}_i)^2},
+    \label{eq:rmse}
+\end{equation}
+\begin{equation}
+    \text{WMAPE} = \frac{\sum_{i=1}^{n}
+    |y_i - \hat{y}_i|}{\sum_{i=1}^{n}|y_i|},
+    \label{eq:wmape}
+\end{equation}
+\begin{equation}
+    \text{MAE} = \frac{1}{n}\sum_{i=1}^{n}
+    |y_i - \hat{y}_i|.
+    \label{eq:mae}
+\end{equation}
+
+\noindent WMAPE is used for Population (robust to
+near-zero denominators); MAE is reported for Life
+Expectancy, whose bounded range makes year-level
+errors directly policy-interpretable. $R^{2}$ and
+RMSE serve as primary metrics throughout.
+
+Statistical significance is evaluated with the
+one-sided Wilcoxon Signed-Rank
+test~\cite{wilcoxon1945} ($H_1$: FedAvg error $>$
+FedStack error, $\alpha=0.05$) on the 567-sample
+per-sample absolute errors, with effect size via
+Cohen's $d$~\cite{cohen1988power}:
+
+\begin{equation}
+    d = \frac{\bar{e}_{\text{FedAvg}} -
+    \bar{e}_{\text{FedStack}}}
+    {\sigma_{\text{pooled}}}, \quad
+    \sigma_{\text{pooled}} =
+    \sqrt{\tfrac{(n_1-1)s_1^2 + (n_2-1)s_2^2}
+    {n_1+n_2-2}},
+    \label{eq:cohend}
+\end{equation}
+
+\noindent where $\bar{e}$ denotes the mean absolute
+error vector for each method.
+
+\section{Results Analysis and Discussions}
+\label{sec:results}
+
+This section evaluates the proposed FedStack framework
+across multiple dimensions. It first presents the
+experimental configuration, then compares performance
+against established baselines under IID and
+continent-based Non-IID partitioning, followed by
+ablation and statistical significance analyses.
+Finally, convergence behaviour, residual diagnostics,
+and two-level SHAP explainability are presented.
+
+\subsection{Experimental Configuration}
+
+We use the World Bank dataset (2000--2024) with a
+strict temporal split: 2000--2021 for training
+($n=4{,}158$, 88\%) and 2022--2024 for testing
+($n=567$, 12\%). Five federated clients are created
+under two partitioning schemes: IID (random country
+shuffle) and Non-IID (continent-based). All methods
+share identical GBM hyperparameters, communication
+settings, and data partitions to ensure a fair
+comparison. The Ridge meta-learner ($\lambda=1.0$)
+is trained exclusively on strict temporal OOF
+predictions to prevent data leakage. The KD blending
+factor ($\alpha$) is determined separately for IID
+and Non-IID through temporal OOF cross-validation
+and reported with the corresponding ablation results.
+
+\FloatBarrier
+
+\subsection{Performance Evaluation: IID vs.\ Non-IID Partitioning}
+\label{sec:performance-iid}
+
+% ── IID discussion (Population) ──
+Under IID partitioning, FedStack substantially improves Population prediction performance,
+increasing $R^{2}$ from 0.5243 to 0.9583 and reducing RMSE from 104.34\,M to 30.89\,M.
+The corresponding reduction in WMAPE from 0.3814 to 0.2540 further confirms improved
+relative accuracy compared with the Federated Ensemble baseline.
+The Centralised Model (Upper Bound) reaches an $R^{2}$ of 0.9597 with RMSE 30.37\,M,
+corresponding to a difference of only 0.0014 in $R^{2}$ compared with FedStack.
+This improvement suggests that the proposed stacking strategy combines complementary
+client predictions more effectively than conventional federated averaging, leading to
+improved generalisation.
+
+% ── IID figure ──
+\begin{figure}[!ht]
+  \centering
+  \includegraphics[width=\columnwidth]{Figure/fig6_4method_comparison_iid.pdf}
+  \caption{Performance comparison of all evaluated methods under IID client partitioning.}
+  \label{fig:comparison-iid}
+\end{figure}
+\FloatBarrier
+
+% ── IID Life Expectancy ──
+For Life Expectancy prediction, the proposed framework achieves an MAE of 1.1031\,yr,
+RMSE of 1.6919\,yr, and an $R^{2}$ of 0.9489, improving over the Federated Ensemble
+baseline by 0.2175\,yr in MAE. Notably, the Centralised Model (Upper Bound) records an
+MAE of 1.1479\,yr, which is slightly higher than that of FedStack. This result suggests
+that the federated stacking approach can achieve competitive generalisation despite being
+trained in a distributed setting.
+
+% ── Non-IID discussion ──
+Under the continent-based Non-IID partitioning, the Federated Ensemble baseline degrades
+sharply (Population $R^{2}$: 0.5243 $\to$ 0.4258; Life Expectancy MAE: 1.3206\,yr $\to$
+2.2123\,yr), confirming that naive sample-weighted averaging is highly sensitive to client
+heterogeneity. In contrast, FedStack remains robust under this more challenging setting
+(Population $R^{2}=0.9504$, RMSE$=33.70$\,M, WMAPE$=0.1389$; Life Expectancy $R^{2}=0.9414$,
+MAE$=1.2418$\,yr), substantially outperforming the Federated Ensemble baseline while
+remaining close to the Centralised Model (Upper Bound). These findings indicate that the
+proposed stacking framework is more resilient to client heterogeneity than sample-weighted
+aggregation.
+
+% ── Non-IID figure ──
+\begin{figure}[!ht]
+  \centering
+  \includegraphics[width=\columnwidth]{Figure/fig6_4method_comparison_noniid.pdf}
+  \caption{Performance comparison of all evaluated methods under continent-based Non-IID client partitioning.}
+  \label{fig:comparison-noniid}
+\end{figure}
+\FloatBarrier
+
+% ── KD ablation discussion ──
+FedStack+KD provides mixed results for Population prediction. Under the IID partition,
+KD improves $R^{2}$ from 0.9583 to 0.9676 and reduces RMSE from 30.89\,M to 27.21\,M;
+however, WMAPE increases from 0.2540 to 0.3098, indicating reduced robustness across
+countries with widely different population scales. Under the continent-based Non-IID
+partition, KD decreases Population performance across all metrics ($R^{2}$: 0.9504$\rightarrow$0.9327,
+WMAPE: 0.1389$\rightarrow$0.1505). For Life Expectancy prediction, KD produces identical
+results under both partitioning schemes. This behaviour suggests that the additional
+distillation objective does not consistently complement the stacking framework under
+heterogeneous client distributions and that stacking already captures most of the useful
+predictive information. Overall, these observations suggest that FedStack provides the
+most balanced performance across both partitioning strategies and is therefore retained
+as the primary proposed model, whereas FedStack+KD is presented only as an ablation
+variant.A detailed analysis is presented in Section~\ref{sec:overfitting}.
+
+% ── Main results table (full-width) ──
+\begin{table*}[!ht]
+\centering
+\caption{Performance comparison of all methods under IID and continent-based Non-IID client partitioning.}
+\label{tab:results}
+\setlength{\tabcolsep}{6pt}
+\renewcommand{\arraystretch}{0.80}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llcccccc}
+\toprule
+\multirow{2}{*}{\textbf{Method}} & \multirow{2}{*}{\textbf{Partition}}
+  & \multicolumn{3}{c}{\textbf{Population Prediction}}
+  & \multicolumn{3}{c}{\textbf{Life Expectancy Prediction}} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+  & & $R^{2}$ & RMSE\,(M) & WMAPE
+  & $R^{2}$ & RMSE\,(yr) & MAE\,(yr) \\
+\midrule
+\multirow{2}{*}{Federated Ensemble (Baseline)}
+  & IID     & 0.5243 & 104.34 & 0.3814 & 0.9360 & 1.8940 & 1.3206 \\
+  & Non-IID & 0.4258 & 114.64 & 0.4775 & 0.8394 & 2.9994 & 2.2123 \\
+\midrule
+\multirow{2}{*}{\textbf{FedStack (Proposed)}}
+  & \textbf{IID}     & \textbf{0.9583} & \textbf{30.89} & \textbf{0.2540} & \textbf{0.9489} & \textbf{1.6919} & \textbf{1.1031} \\
+  & \textbf{Non-IID} & \textbf{0.9504} & \textbf{33.70}  & \textbf{0.1389} & \textbf{0.9414} & \textbf{1.8120} & \textbf{1.2418} \\
+\midrule
+\multirow{2}{*}{FedStack+KD (Ablation)}
+  & IID     & 0.9676 & 27.21 & 0.3098 & 0.9489 & 1.6919 & 1.1031 \\
+  & Non-IID & 0.9327 & 39.25 & 0.1505 & 0.9414 & 1.8120 & 1.2418 \\
+\midrule
+Centralised Model (Upper Bound) & N/A & 0.9597 & \textbf{30.37} & 0.0818 & 0.9603 & 1.4908 & 1.1479 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+\FloatBarrier
+
+
+
+\subsection{Statistical Significance}
+\label{sec:significance}
+
+To assess whether the observed performance improvements
+are statistically significant, we performed a one-sided
+Wilcoxon Signed-Rank test comparing FedStack with the
+Federated Ensemble baseline on the 567-sample test set
+under both partitioning schemes.
+The results are summarised in Table~\ref{tab:wilcoxon}.
+
+Under the \emph{IID} scheme, the Life Expectancy
+improvement is statistically significant
+($W=119{,}922$, $p<0.001$), with a negligible effect size
+($d=0.1645$). The Population improvement is not
+statistically significant ($W=26{,}761$, $p=1.000$),
+which is likely attributable to the large variation in
+population sizes across countries, where even small
+relative errors can correspond to large absolute
+differences. Nevertheless, the mean Population error
+decreases from 16.124\,M to 10.739\,M.
+
+Under the \emph{Non-IID} scheme, the Life Expectancy
+improvement remains significant ($W=127{,}916$,
+$p<0.001$), and its effect size increases to medium
+($d=0.5673$). The larger effect size reflects the greater
+degradation of the Federated Ensemble baseline under
+client heterogeneity: its mean Life Expectancy error
+nearly doubles (1.3206\,yr to 2.2123\,yr), whereas
+FedStack degrades only modestly (1.1031\,yr to
+1.2418\,yr). Population prediction also remains
+non-significant ($W=78{,}973$, $p=0.6535$); nevertheless,
+the mean error decreases from 20.187\,M to 5.873\,M, and
+the effect size increases from 0.0711 to 0.1719, though
+it remains negligible.
+
+Overall, FedStack consistently outperforms the Federated
+Ensemble baseline, with the advantage becoming more
+pronounced under client heterogeneity.
+
+\begin{table}[h!]
+\centering
+\caption{Wilcoxon test: FedStack vs.\ Fed.\ Ensemble.}
+\label{tab:wilcoxon}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}l l r r c c@{}}
+\toprule
+\textbf{Target} & \textbf{Part.} & \textbf{$W$} & \textbf{$p$} & \textbf{Sig.} & \textbf{Cohen's $d$} \\
+\midrule
+\multirow{2}{*}{Population}
+  & IID     & 26{,}761  & 1.000  & No  & 0.0711 (Negl.) \\
+  & Non-IID & 78{,}973  & 0.654  & No  & 0.1719 (Negl.) \\
+\midrule
+\multirow{2}{*}{Life Exp.}
+  & IID     & 119{,}922 & $<$0.001 & \textbf{Yes} & 0.1645 (Negl.) \\
+  & Non-IID & 127{,}916 & $<$0.001 & \textbf{Yes} & \textbf{0.5673 (Med.)} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+\FloatBarrier
+
+\subsection{Convergence Analysis}
+\label{sec:convergence}
+Figure~\ref{fig:convergence} shows the OOF validation
+$R^{2}$ over $T=5$ communication rounds for FedStack
+without knowledge distillation, under both IID and
+continent-based Non-IID client partitioning. Under the
+\textbf{IID} partition, both Population and Life
+Expectancy OOF $R^{2}$ remain unchanged across all
+communication rounds, with final values of 0.9518 and
+0.9747, respectively. Under the \textbf{continent-based
+Non-IID} partitioning, the same flat convergence pattern
+is observed, with final OOF values of 0.9919 (Population)
+and 0.9650 (Life Expectancy).
+
+\begin{figure}[!ht]
+  \centering
+  \includegraphics[width=\columnwidth]{Figure/fig5_federated_convergence_iid_vs_noniid_singlecol.pdf}
+\caption{FedStack OOF convergence under IID and Non-IID.}
+  \label{fig:convergence}
+\end{figure}
+\FloatBarrier
+
+This flat behaviour follows directly from the training
+protocol: the Ridge meta-learner is fitted once during
+Stage~1 on strict temporal OOF predictions and frozen
+thereafter, while each client GBM is retrained on its own
+static local data every round without knowledge
+distillation. Consequently, every round reproduces
+identical model parameters, predictions, and OOF
+validation metrics, regardless of client heterogeneity.
+The stability observed under Non-IID partitioning
+therefore reflects the robustness of the leakage-free
+federated stacking protocol itself, rather than any
+iterative refinement across rounds. It should be noted
+that these OOF metrics differ from the held-out
+2022--2024 test-set results reported in
+Table~\ref{tab:results} (e.g., Population OOF $R^{2}$ of
+0.9919 vs.\ 0.9518 above), as they arise from the
+expanding-window training folds rather than the final
+temporal test split, and should not be compared directly
+with Table~\ref{tab:results}.
+
+
+
+\subsection{Overfitting Analysis}
+\label{sec:overfitting}
+
+Table~\ref{tab:overfit} summarises the train--test generalisation gaps
+for all federated methods under IID and continent-based Non-IID
+partitioning. Across both settings, the proposed \textbf{FedStack}
+exhibits the smallest and most consistent generalisation gaps,
+indicating stable predictive performance with limited evidence of
+overfitting. In contrast, the Federated Ensemble baseline and the
+FedStack+KD ablation show noticeably larger Population gaps under
+Non-IID partitioning, suggesting greater sensitivity to client
+heterogeneity.
+
+Under IID, FedStack exhibits a negative Population gap
+($\Delta R^{2}=-0.0125$) and a Life Expectancy gap of $+0.0342$,
+while FedStack+KD further reduces the Population gap to $-0.0226$.
+This behaviour can arise because the temporally held-out test period
+is marginally easier to predict than the training period, rather than
+indicating model overfitting.
+
+Under Non-IID, the Population generalisation gap of the Federated
+Ensemble baseline increases to $+0.0745$ and that of FedStack+KD to
+$+0.0613$, whereas FedStack maintains a substantially smaller gap of
+$+0.0454$, indicating improved robustness to heterogeneous client
+distributions. Life Expectancy generalisation gaps remain consistently
+small across all methods ($\leq0.0278$), confirming stable
+generalisation for the second prediction task despite client
+heterogeneity.
+
+These observations indicate that the proposed stacking framework
+maintains stable predictive behaviour across both demographic tasks
+and generalises well under heterogeneous federated data distributions,
+with no evidence of substantial overfitting.
+
+Overall, these results demonstrate that the proposed stacking strategy
+improves predictive performance while maintaining good train--test
+generalisation under heterogeneous client distributions. Despite the
+highly imbalanced client sample sizes (14--53 countries per client),
+FedStack consistently maintains smaller generalisation gaps than both
+the Federated Ensemble baseline and the Knowledge Distillation variant,
+supporting its applicability to practical cross-silo federated
+demographic forecasting.
+
+% --- Table: Generalisation Gap (3 methods) ---
+\begin{table}[!ht]
+\centering
+\footnotesize
+\caption{Train--test generalisation gaps under IID and Non-IID.}
+\label{tab:overfit}
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{0.8}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{llcccc}
+\toprule
+\textbf{Method} & \textbf{Part.}
+& \textbf{Train}
+& \textbf{Test}
+& \textbf{Pop.\ $\Delta R^{2}$}
+& \textbf{Life $\Delta R^{2}$} \\
+\midrule
+\multirow{2}{*}{Fed.\ Ensemble}
+& IID     & 0.5431 & 0.5243 & +0.0188 & +0.0438 \\
+& Non-IID & 0.5003 & 0.4258 & +0.0745 & +0.0253 \\
+\midrule
+\multirow{2}{*}{FedStack}
+& IID     & 0.9458 & 0.9583 & -0.0125 & +0.0342 \\
+& Non-IID & 0.9957 & 0.9504 & +0.0454 & +0.0278 \\
+\midrule
+\multirow{2}{*}{FedStack+KD}
+& IID     & 0.9450 & 0.9676 & -0.0226 & +0.0342 \\
+& Non-IID & 0.9940 & 0.9327 & +0.0613 & +0.0278 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\FloatBarrier
+
+\subsection{SHAP Explainability Analysis}
+\label{sec:shap}
+
+The two-level SHAP analysis addresses the interpretability
+gap identified in prior demographic studies
+\cite{ahamad2025xgboost,ozsahin2024ensemble}.
+Level~1 quantifies each federated client's marginal
+contribution to the Ridge meta-learner using a
+LinearExplainer, whereas Level~2
+identifies the most influential features within the GBM
+base models using a TreeExplainer. Feature importance is
+averaged across all five clients over 300 stratified test
+samples. Because the Population target is modelled in the
+$\log_1p$ domain, Population SHAP values are reported on
+this scale, whereas Life Expectancy SHAP values are
+reported in years. Table~\ref{tab:shap_summary}
+summarises the three most influential Level-2 features
+under IID and Non-IID partitioning.
+
+%---------------------------------------------------------
+% Summary table
+%---------------------------------------------------------
+\begin{table}[!ht]
+\centering
+\caption{Top three Level-2 SHAP features under IID and
+Non-IID.}
+\label{tab:shap_summary}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{cllll}
+\toprule
+\textbf{Rank} & \textbf{Pop.\ Feature (IID)} & \textbf{Mean $|$SHAP$|$} &
+\textbf{Pop.\ Feature (Non-IID)} & \textbf{Mean $|$SHAP$|$} \\
+\midrule
+1 & \texttt{pop\_lag3}  & 0.3078 & \texttt{pop\_lag3}  & 0.3150 \\
+2 & \texttt{pop\_roll5} & 0.2730 & \texttt{pop\_lag1}  & 0.2920 \\
+3 & \texttt{pop\_lag1}  & 0.2681 & \texttt{pop\_roll3} & 0.2909 \\
+\midrule
+\textbf{Rank} & \textbf{Life Feature (IID)} &
+\textbf{Mean $|$SHAP$|$} &
+\textbf{Life Feature (Non-IID)} &
+\textbf{Mean $|$SHAP$|$} \\
+\midrule
+1 & \texttt{LifeExp\_lag1} & 1.0744 &
+\texttt{LifeExp\_lag1} & 1.0959 \\
+2 & \texttt{LifeExp\_lag3} & 0.8877 &
+\texttt{LifeExp\_lag3} & 0.9428 \\
+3 & \texttt{LifeExp\_lag2} & 0.7105 &
+\texttt{LifeExp\_lag2} & 0.8995 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\FloatBarrier
+
+\textit{Level~1 --- Client Contributions:}
+Figure~\ref{fig:shap_a_iid} illustrates the contribution of
+each client to the Ridge meta-learner under IID
+partitioning. Client contributions are relatively balanced,
+indicating that each client provides comparable predictive
+information. For Population prediction, Client~3 shows the
+highest mean $|\mathrm{SHAP}|$ value (40.5\,M), while for
+Life Expectancy, Client~4 contributes most (2.45\,yr),
+indicating a modestly differentiated influence on the
+final ensemble without any single client dominating.
+
+\begin{figure}[!ht]
+  \centering
+  \includegraphics[width=\columnwidth]{Figure/fig7a_shap_client_contribution_iid.png}
+  \caption{SHAP Level~1 (IID): client contributions.}
+  \label{fig:shap_a_iid}
+\end{figure}
+
+\FloatBarrier
+
+Figure~\ref{fig:shap_a_noniid} presents the corresponding
+results under continent-based Non-IID partitioning. For
+Life Expectancy, the Asia and Africa clients jointly
+provide the largest contributions, whereas for Population
+the Asia client alone dominates. The Oceania client
+contributes least, consistent with its smaller sample
+size (Section~\ref{sec:noniid_partition}), indicating that
+the meta-learner naturally adapts to client heterogeneity
+while still aggregating information from all participating
+clients.
+
+\begin{figure}[!ht]
+  \centering
+  \includegraphics[width=\columnwidth]{Figure/fig7a_shap_client_contribution_noniid.png}
+  \caption{SHAP Level~1 (continent-based Non-IID): client contributions.}
+  \label{fig:shap_a_noniid}
+\end{figure}
+
+\FloatBarrier
+
+\textit{Level~2 --- Population and Life Expectancy Feature
+Importance}: Feature importance values are averaged across
+all five client models to obtain a global explanation of
+the proposed framework.
+Under the IID partition (Fig.~\ref{fig:shap-iid}),
+Population prediction is primarily driven by lagged and
+rolling demographic variables, with \textit{pop\_lag3},
+\textit{pop\_roll5}, and \textit{pop\_lag1} ranking
+highest (Table~\ref{tab:shap_summary}).
+Life Expectancy prediction is dominated by lagged
+longevity features (\textit{LifeExp\_lag1},
+\textit{LifeExp\_lag3}, \textit{LifeExp\_lag2}),
+followed by mortality-related indicators, consistent
+with prior studies~\cite{ahamad2025xgboost,ozsahin2024ensemble}.
+GDP per capita appears only among the top-ranked Life
+Expectancy features, indicating that the two prediction
+tasks rely on partially different predictive factors.
+
+\begin{figure}[!ht]
+  \centering
+  \includegraphics[width=\columnwidth]{Figure/fig7bc_shap_beeswarm_iid.pdf}
+  \caption{Level-2 SHAP beeswarm (IID): top-15 features.}
+  \label{fig:shap-iid}
+\end{figure}
+
+\FloatBarrier
+
+Under the continent-based Non-IID partition
+(Fig.~\ref{fig:shap-noniid}), the dominant features for
+both targets are preserved, with only minor changes in the
+ranking of Population variables
+(Table~\ref{tab:shap_summary}). Overall, the feature
+importance patterns remain consistent across IID and
+Non-IID partitioning, indicating that the proposed
+framework learns stable predictive relationships despite
+changes in client data distribution.
+
+\begin{figure}[!ht]
+  \centering
+  \includegraphics[width=\columnwidth]{Figure/fig7bc_shap_beeswarm_noniid_singlecol.pdf}
+  \caption{Level-2 SHAP beeswarm (continent-based Non-IID):
+           top-15 feature.}
+  \label{fig:shap-noniid}
+\end{figure}
+\FloatBarrier
+
+
+
+\subsection{Actual vs.\ Predicted Analysis}
+\label{sec:scatter}
+
+Fig.~\ref{fig:scatter_iid} presents the relationship
+between actual and predicted values on the held-out
+2022--2024 test set under IID partitioning.
+The Population panel includes a zoomed inset for countries
+below 100\,M population, illustrating performance across
+the full population range.
+
+\begin{figure}[!ht]
+  \centering
+  \includegraphics[width=\columnwidth]{Figure/fig8_actual_vs_predicted_iid.pdf}
+\caption{Actual vs.\ predicted on the IID test set, 2022--2024.}
+  \label{fig:scatter_iid}
+\end{figure}
+
+\noindent {Population predictions} cluster tightly
+along the diagonal across national scales. The few visible
+outliers correspond to the highest-population countries,
+where even sub-1\,\% relative errors translate into
+absolute deviations exceeding 10\,M persons, consistent
+with the low WMAPE values reported in
+Table~\ref{tab:results}.
+
+\noindent {Life Expectancy predictions} show
+symmetric scatter, with most countries falling within
+$\pm 2$ years of the diagonal. Slight underprediction is
+observed near the lower tail of the distribution, which may
+reflect sudden changes in life expectancy that are
+difficult to capture using historical lag-based features.
+
+
+
+\FloatBarrier
+
+Under \textbf{continent-based Non-IID partitioning}
+(Fig.~\ref{fig:scatter_noniid}), predictions remain
+closely aligned with the diagonal, consistent with the
+Population $R^{2}$ of 0.9504 reported in
+Table~\ref{tab:results}. The inset further shows that this
+performance extends to countries below 100\,M population,
+indicating that prediction accuracy is maintained across
+both small- and large-population countries despite client
+heterogeneity. Life Expectancy exhibits the same mild
+lower-tail underprediction observed under IID, suggesting
+that this residual pattern is associated with the target
+characteristics rather than the partitioning strategy.
+
+\noindent Together, these scatter plots visually corroborate
+the quantitative results reported in
+Table~\ref{tab:results}. The close alignment of most
+predictions with the diagonal under both IID and
+continent-based Non-IID partitioning is consistent with
+the quantitative findings and indicates that the proposed
+FedStack framework maintains stable predictive behaviour
+across diverse data distributions while highlighting only
+minor residual error patterns for future improvement, as
+discussed in Section~\ref{sec:conclusion}.
+
+\begin{figure}[!ht]
+  \centering
+  \includegraphics[width=\columnwidth]{Figure/fig8_actual_vs_predicted_noniid.pdf}
+  \caption{Actual vs.\ predicted on the Non-IID test set, 2022--2024.}
+  \label{fig:scatter_noniid}
+\end{figure}
+\FloatBarrier
+
+
+
+
+\subsection{Residual Analysis}
+\label{sec:residuals}
+
+Fig.~\ref{fig:residuals_iid} presents residual diagnostics
+under \textbf{IID partitioning}. The top row shows
+residuals versus predicted values, while the bottom row
+shows the corresponding distributions.
+Table~\ref{tab:residual_summary} summarises the mean
+residual and skewness for both partitioning schemes.
+
+\noindent\textbf{Population residuals} under IID exhibit a
+right-skewed distribution driven primarily by the
+highest-population countries, where even sub-1\,\%
+relative errors correspond to residuals exceeding
+10\,M persons. Apart from these outliers, residuals
+remain centred near zero with no evident
+heteroscedasticity.
+
+\noindent\textbf{Life Expectancy residuals} under IID
+show a mild positive skew, largely influenced by a single
+outlier corresponding to the Central African Republic
+(2022). The reported life expectancy (18.82 years) is
+inconsistent with historical trends, whereas FedStack's
+prediction (41.10 years) remains within the country's
+expected range, suggesting a source-data quality issue
+rather than a model failure. Excluding this anomaly,
+residuals remain centred near zero with no noticeable
+heteroscedasticity.
+
+\begin{figure}[!ht]
+  \centering
+  \includegraphics[width=\columnwidth]{Figure/fig9_residual_analysis_iid.pdf}
+\caption{Residual analysis under IID partitioning, 2022--2024.}
+  \label{fig:residuals_iid}
+\end{figure}
+
+\noindent Under \textbf{continent-based Non-IID
+partitioning} (Fig.~\ref{fig:residuals_noniid}),
+Population residuals become slightly left-skewed, whereas
+Life Expectancy residuals retain a mild positive skew. The
+Central African Republic (2022) anomaly dominates the Life
+Expectancy tail, confirming that this behaviour is driven
+by the data rather than the partitioning strategy.
+
+\begin{figure}[!ht]
+  \centering
+  \includegraphics[width=\columnwidth]{Figure/fig9_residual_analysis_noniid.pdf}
+  \caption{Residual analysis under Non-IID partitioning, 2022--2024.}
+  \label{fig:residuals_noniid}
+\end{figure}
+
+\noindent Overall, the residual diagnostics indicate
+near‑zero mean errors and approximately homoscedastic
+residuals under both partitioning schemes. The remaining
+skew is attributable to a single data‑quality anomaly and
+a few high‑population countries, motivating future
+outlier‑aware or personalised federated learning
+approaches (Section~\ref{sec:conclusion}).
+
+\begin{table}[!ht]
+\centering
+\caption{Residual summary for IID and Non-IID partitions (2022--2024).}
+\label{tab:residual_summary}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{llccc}
+\toprule
+\textbf{Target} & \textbf{Partition} & \textbf{Mean Residual ($\mu$)}
+  & \textbf{Skewness} & \textbf{Direction} \\
+\midrule
+\multirow{2}{*}{Population}
+  & IID     & $+1.851$\,M  & $+1.041$ & Right-skewed \\
+  & Non-IID & $-0.123$\,M  & $-2.902$ & Left-skewed \\
+\midrule
+\multirow{2}{*}{Life Expectancy}
+  & IID     & $+0.718$\,yr & $+0.425$ & Right-skewed \\
+  & Non-IID & $+0.511$\,yr & $+0.631$ & Right-skewed \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+\FloatBarrier
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+This paper presented FedStack, a federated stacking
+framework for jointly predicting national population
+and life expectancy across 189 countries. By combining
+a Ridge stacking meta-learner, strict temporal
+out-of-fold validation, and two-level SHAP
+explainability, the framework enables privacy-aware
+and interpretable demographic forecasting without
+sharing raw data. Evaluation under both IID and
+continent‑based Non‑IID client partitioning
+demonstrates its robustness to realistic federated
+heterogeneity.
+
+On the held‑out 2022--2024 test set, FedStack
+consistently outperformed the Federated Ensemble
+baseline under both partitioning schemes. The proposed
+framework achieved higher predictive performance for
+both targets while remaining competitive with the
+centralised upper bound, particularly under
+heterogeneous client distributions where the baseline
+degraded sharply. These results demonstrate that
+federated stacking provides a more robust aggregation
+strategy than conventional weighted averaging.
+
+The ablation study further showed that Knowledge
+Distillation offers only conditional benefit, improving
+Population prediction under IID while providing no
+consistent advantage under heterogeneous client
+distributions. Statistical analysis confirmed
+significant improvements in Life Expectancy prediction
+under both schemes, with stronger practical gains under
+Non‑IID settings. Although Population improvements were
+not statistically significant because of the extreme
+variation in national population sizes, the observed
+error reductions remained practically meaningful, and
+generalisation‑gap analysis showed no evidence of
+overfitting.
+
+Two‑level SHAP analysis revealed that lagged demographic
+variables dominate Population prediction, whereas lagged
+life expectancy and mortality‑related features are most
+influential for Life Expectancy. These patterns remained
+consistent across IID and Non‑IID settings, supporting
+the interpretability and stability of the proposed
+framework.
+
+Several limitations motivate future work. First, the
+Non‑IID evaluation considers only continent‑based
+partitioning, leaving other forms of client
+heterogeneity unexplored. Second, formal privacy
+mechanisms such as differential privacy and secure
+aggregation have not yet been integrated. Third, the
+largest Life Expectancy errors occur in conflict‑
+affected economies, motivating personalised federated
+learning strategies. Finally, the conditional benefit
+of Knowledge Distillation warrants further
+investigation under diverse heterogeneous settings.
+
+Future work will therefore extend the evaluation to
+richer Non‑IID scenarios and temporal shifts, integrate
+formal privacy mechanisms to quantify the
+privacy‑utility trade‑off, expand the framework to
+additional demographic indicators (e.g., migration,
+fertility, age‑specific mortality), and develop
+personalised federated learning variants that adapt to
+individual country profiles. The proposed framework,
+together with the engineered dataset and the documented
+strict temporal OOF validation protocol, provides a
+practical foundation for reproducible research and
+future advances in privacy‑preserving federated
+demographic forecasting.
+\ifCLASSOPTIONcaptionsoff
+  \newpage
+\fi
+
+\bibliographystyle{IEEEtran}
+\bibliography{sample}
+
+% that's all folks
+\end{document}
