@@ -1,0 +1,125 @@
+REFERENCES
+[1] B. A. Lipesa, E. Okango, B. O. Omolo, and E. O. Omondi, “An
+application of a supervised machine learning model for predicting life
+expectancy,” SN Applied Sciences, vol. 5, no. 7, p. 194, 2023.
+[2] United Nations Department of Economic and Social Af-
+fairs, Population Division, “World population prospects 2024:
+Summary of results,” United Nations, New York, Technical
+Report UN DESA/POP/2024/TR/NO.9, 2024. [Online]. Available:
+https://population.un.org/wpp/
+[3] S. E. Vollset, E. Goren, C.-W. Yuan, J. Cao, A. E. Smith, T. Hsiao,
+C. Bisignano, G. S. Azhar, E. Castro, J. Chalek et al., “Fertility,
+mortality, migration, and population scenarios for 195 countries and
+territories from 2017 to 2100: A forecasting analysis for the Global
+Burden of Disease Study,” The Lancet, vol. 396, no. 10258, pp. 1285–
+1306, 2020.
+[4] World Health Organization, “Ageing and health,” https://www.who.int/
+news-room/fact-sheets/detail/ageing-and-health, 2024, accessed: April
+2025.
+[5] J. Wang, S. Ma, Q. Lv, and Q. Li, “Demographic forecast modelling
+using SSA-XGBoost for smart population management based on multi-
+sources data,” PLOS ONE, vol. 20, no. 7, p. e0320298, 2025.
+[6] I. Grossman, T. Wilson, and J. Temple, “Forecasting small area popula-
+tions with long short-term memory networks,” Socio-Economic Planning
+Sciences, vol. 88, p. 101658, 2023.
+[7] C.-Y. Wang and S.-J. Lee, “Regional population forecast and analysis
+based on machine learning strategy,” Computational and Mathematical
+Methods in Medicine, vol. 2021, pp. 1–12, 2021.
+[8] I. Grossman, K. Bandara, T. Wilson, and M. Kirley, “Can machine
+learning improve small area population forecasts? A forecast combi-
+nation approach,” Computers, Environment and Urban Systems, vol. 95,
+p. 101806, 2022.
+[9] J. Baker and D. A. Swanson, “Boosted regression trees for small-area
+population forecasting,” Population Research and Policy Review, vol. 42,
+no. 4, pp. 1–22, 2023.
+[10] S. S. Ahamad et al., “Machine learning-based life expectancy prediction
+in developed and developing regions,” IEEE Access, vol. 13, p. 1369520,
+2025.
+[11] D. U. Ozsahin, D. I. Emegano, L. R. David, A. J. Hussain, B. Uzun,
+and I. Ozsahin, “Global life expectancy prediction using machine
+learning ensemble techniques,” in 2024 17th International Conference
+on Development in eSystem Engineering (DeSE). IEEE, 2024, pp.
+423–427.
+[12] H. Zhang, H. Qiao, X. Li, I. Uddin, R. Li, and X. Zhang, “Determinants
+of life expectancy in high longevity countries: Evidence from machine
+learning,” Frontiers in Public Health, vol. 13, p. 1687871, 2025.
+[13] K. S. Gill, V. Anand, R. Chauhan, and M. Sharma, “Predicting life
+expectancy using machine learning approach through linear regression
+and decision tree classification techniques,” in 2023 3rd International
+Conference on Smart Generation Computing, Communication and Net-
+working (SMART GENCON). IEEE, 2023, pp. 1–6.
+[14] N. Huynh and M. Ludkovski, “Multi-output Gaussian processes for
+multi-population longevity modelling,” Annals of Actuarial Science,
+vol. 15, no. 2, pp. 318–345, 2021.
+[15] M. Beeksma et al., “Predicting life expectancy with a long short-term
+memory recurrent neural network using electronic medical records,”
+BMC Medical Informatics and Decision Making, vol. 19, p. 36, 2019.
+[16] World Bank, “World Bank open data,” https://data.worldbank.org, 2024,
+accessed: April 2025.
+[17] T. Lin, L. Kong, S. U. Stich, and M. Jaggi, “Ensemble distillation
+for robust model fusion in federated learning,” in Advances in Neural
+Information Processing Systems (NeurIPS), vol. 33, 2020, pp. 2351–
+2363.
+[18] H. B. McMahan, E. Moore, D. Ramage, S. Hampson, and B. Ag¨uera
+y Arcas, “Communication-efficient learning of deep networks from
+decentralized data,” in Proceedings of the 20th International Conference
+on Artificial Intelligence and Statistics (AISTATS), ser. PMLR, vol. 54,
+2017, pp. 1273–1282.
+[19] T. Wilson, I. Grossman, M. Alexander, P. Rees, and J. Temple, “Methods
+for small area population forecasts: State-of-the-art and research needs,”
+Population Research and Policy Review, vol. 41, no. 3, pp. 865–898,
+2022.
+[20] K. T. N. Ihsan et al., “Prediction of population distribution in 2030
+using the integration of the CA-ANN land cover change method with
+numeric extrapolation in karawang-bekasi, indonesia,” ISPRS Archives,
+vol. XLVI-M-2-2022, pp. 111–118, 2022.
+[21] W. Luo, H. Nguyen, M. Nichols, T. Tran, S. Rana, S. Gupta, and
+S. Venkatesh, “Is demography destiny? Application of machine learning
+techniques to accurately predict population health outcomes from a
+minimal demographic dataset,” PLOS ONE, vol. 10, no. 5, p. e0125602,
+2015.
+[22] A. Brink-Kjaer et al., “Deep neural networks for age from sleep studies
+to mortality prediction,” npj Digital Medicine, 2022.
+[23] T. Li, A. K. Sahu, A. Talwalkar, and V. Smith, “Federated learning:
+Challenges, methods, and future directions,” IEEE Signal Processing
+Magazine, vol. 37, no. 3, pp. 50–60, 2020.
+[24] P. Kairouz, H. B. McMahan, B. Avent et al., “Advances and open
+problems in federated learning,” Foundations and Trends in Machine
+Learning, vol. 14, no. 1–2, pp. 1–210, 2021.
+[25] L. Qin, T. Zhu, W. Zhou, and P. S. Yu, “Knowledge distillation
+in federated learning: A survey on long lasting challenges and new
+solutions,” International Journal of Intelligent Systems, vol. 2025, p.
+7406934, 2025.
+[26] P. Ducange, F. Marcelloni, A. Renda, and F. Ruffini, “Federated learning
+of XAI models in healthcare: A case study on Parkinson’s disease,”
+Cognitive Computation, vol. 16, no. 6, pp. 3051–3076, 2024.
+[27] J. H. Friedman, “Greedy function approximation: A gradient boosting
+machine,” The Annals of Statistics, vol. 29, no. 5, pp. 1189–1232, 2001.
+[28] F. Pedregosa, G. Varoquaux, A. Gramfort, V. Michel, B. Thirion,
+O. Grisel, M. Blondel, P. Prettenhofer, R. Weiss, V. Dubourg, J. Vander-
+plas, A. Passos, D. Cournapeau, M. Brucher, M. Perrot, and ´E. Duch-
+esnay, “Scikit-learn: Machine learning in Python,” Journal of Machine
+Learning Research, vol. 12, pp. 2825–2830, 2011.
+[29] D. H. Wolpert, “Stacked generalization,” Neural Networks, vol. 5, no. 2,
+pp. 241–259, 1992.
+[30] G. Hinton, O. Vinyals, and J. Dean, “Distilling the knowledge in a
+neural network,” in NIPS Deep Learning and Representation Learning
+Workshop, 2015.
+[31] S. M. Lundberg and S.-I. Lee, “A unified approach to interpreting model
+predictions,” in Advances in Neural Information Processing Systems
+(NeurIPS), vol. 30, 2017, pp. 4765–4774.
+[32] S. M. Lundberg, G. Erion, H. Chen, A. DeGrave, J. M. Prutkin,
+B. Nair, R. Katz, J. Himmelfarb, N. Bansal, and S.-I. Lee, “From local
+explanations to global understanding with explainable AI for trees,”
+Nature Machine Intelligence, vol. 2, pp. 56–67, 2020.
+[33] F. Wilcoxon, “Individual comparisons by ranking methods,” Biometrics
+Bulletin, vol. 1, no. 6, pp. 80–83, 1945.
+[34] J. Cohen, Statistical Power Analysis for the Behavioral Sciences, 2nd ed.
+Hillsdale, NJ: Lawrence Erlbaum Associates, 1988.
+[35] T. Li, A. K. Sahu, M. Zaheer, M. Sanjabi, A. Talwalkar, and V. Smith,
+“Federated optimization in heterogeneous networks,” in Proceedings of
+Machine Learning and Systems (MLSys), vol. 2, 2020, pp. 429–450.
+[36] C. Dwork, F. McSherry, K. Nissim, and A. Smith, “Calibrating noise
+to sensitivity in private data analysis,” in Theory of Cryptography
+Conference (TCC), ser. Lecture Notes in Computer Science, vol. 3876.
+Springer, 2006, pp. 265–284.
